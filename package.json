@@ -1,0 +1,26 @@
+{
+  "name": "pi-bb-tool-deferral",
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Defer bb dynamic tools behind a search tool in Pi to cut per-request tool schema tokens.",
+  "keywords": [
+    "pi-package",
+    "bb",
+    "pi",
+    "tools",
+    "deferred"
+  ],
+  "license": "MIT",
+  "pi": {
+    "extensions": [
+      "./index.ts"
+    ]
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*",
+    "typebox": "*"
+  },
+  "scripts": {
+    "test": "node --experimental-strip-types test.ts"
+  }
+}
