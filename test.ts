@@ -19,12 +19,21 @@ const tools = [
   { name: "flare", description: "list flare tools" },
 ];
 
-function makeHarness(initialActive: string[]) {
+const webAccess = [
+  { name: "web_enable", description: "Enable web tools when needed" },
+  { name: "web_search_pi", description: "Web research with queries" },
+  { name: "source_check", description: "Gather source evidence with passage citations for a claim." },
+  { name: "fetch_content", description: "Use to fetch URL content, direct images, GitHub repos, and videos." },
+  { name: "get_search_content", description: "Use after web_search_pi or fetch_content to read stored content." },
+];
+
+function makeHarness(initialActive: string[], allTools: any[] = []) {
   const active = new Set(initialActive);
   const handlers = new Map<string, Array<(event: any, ctx?: any) => any>>();
   const registered: any[] = [];
   let setActiveCalls = 0;
   const pi: any = {
+    getAllTools: () => allTools,
     on(event: string, handler: (event: any, ctx?: any) => any) {
       const list = handlers.get(event) ?? [];
       list.push(handler);
@@ -96,6 +105,27 @@ await run("promotes matching tools for the next call and keeps them active", asy
   assert.ok(h.active.has("orchestrate_stage"));
   await h.fire("before_agent_start");
   assert.ok(h.active.has("orchestrate_stage"), "promoted tool stays active");
+});
+
+await run("defers pi-web-access tools and activates them on demand", async () => {
+  writeFileSync(toolsPath, JSON.stringify(tools));
+  process.env.PI_BB_TOOLS_FILE = toolsPath;
+  const h = makeHarness([...native, ...tools.map((t) => t.name), ...webAccess.map((t) => t.name)], webAccess);
+  extension(h.pi);
+  await h.fire("session_start");
+  for (const t of webAccess) assert.ok(!h.active.has(t.name), `${t.name} should be deferred`);
+  const search = h.registered.find((t) => t.name === "bb_search_tools");
+  const res = await search.execute("call-wa", { query: "fetch url pdf video", limit: 1 });
+  assert.deepEqual(res.details.matches, ["fetch_content"]);
+  assert.ok(h.active.has("fetch_content"));
+  for (const name of ["web_enable", "web_search_pi", "source_check", "get_search_content"]) {
+    assert.ok(!h.active.has(name), `${name} stays deferred`);
+  }
+  await h.fire("before_agent_start");
+  assert.ok(h.active.has("fetch_content"), "promoted web-access tool stays active");
+  h.active.add("source_check");
+  await h.fire("before_agent_start");
+  assert.ok(!h.active.has("source_check"), "unpromoted web-access tool re-hidden");
 });
 
 await run("does nothing outside bb threads", () => {

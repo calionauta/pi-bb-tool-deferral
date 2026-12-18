@@ -1,10 +1,19 @@
-// Defers bb dynamic tools behind an on-demand search (like bb's ACP deferBridgeTools).
-// Only applies inside bb provider-pi threads (PI_BB_TOOLS_FILE is set there).
+// Defers bb dynamic tools and pi-web-access tools behind an on-demand search.
+// Only applies inside bb provider-pi threads (PI_BB_TOOLS_FILE is set there), so
+// plain pi keeps pi-web-access direct.
 import { readFileSync } from "node:fs";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 
 type BbTool = { name: string; description: string; alwaysListed?: boolean };
+
+const WEB_ACCESS_TOOLS = new Set([
+  "web_enable",
+  "web_search_pi",
+  "source_check",
+  "fetch_content",
+  "get_search_content",
+]);
 
 export default function (pi: ExtensionAPI) {
   const file = process.env.PI_BB_TOOLS_FILE;
@@ -27,13 +36,29 @@ export default function (pi: ExtensionAPI) {
   pinned.add("bb_search_tools");
   const promoted = new Set<string>();
 
+  const webAccessTools = (): BbTool[] => {
+    try {
+      return (pi.getAllTools?.() ?? [])
+        .filter((t) => WEB_ACCESS_TOOLS.has(t.name))
+        .map((t) => ({ name: t.name, description: t.description ?? "" }));
+    } catch {
+      return [];
+    }
+  };
+  const deferredNames = () => {
+    const all = new Set(names);
+    for (const t of webAccessTools()) all.add(t.name);
+    return all;
+  };
+
   const enforce = () => {
     if (typeof pi.setActiveTools !== "function") return;
     const current = pi.getActiveTools?.() ?? [];
+    const deferred = deferredNames();
     const next = new Set<string>();
     let changed = false;
     for (const name of current) {
-      if (names.has(name) && !pinned.has(name) && !promoted.has(name)) changed = true;
+      if (deferred.has(name) && !pinned.has(name) && !promoted.has(name)) changed = true;
       else next.add(name);
     }
     for (const name of pinned) {
@@ -54,11 +79,11 @@ export default function (pi: ExtensionAPI) {
     name: "bb_search_tools",
     label: "bb_search_tools",
     description:
-      "Search bb tools that are not currently declared and activate the matching ones for the next model call. " +
-      "Use before calling any bb tool not listed (web_*, flare, orchestrate_*, workflow, MCP, simulators, ...).",
-    promptSnippet: "Search bb tools that are not loaded yet and activate the matches",
+      "Search deferred tools (bb dynamic tools and pi-web-access) and activate the matching ones for the next model call. " +
+      "Use before calling any tool not listed (web_*, flare, orchestrate_*, workflow, MCP, simulators, web_search_pi, fetch_content, source_check, ...).",
+    promptSnippet: "Search deferred bb and pi-web-access tools and activate the matches",
     promptGuidelines: [
-      "Call bb_search_tools when you need a bb tool that is not declared yet; do not guess its arguments before loading it.",
+      "Call bb_search_tools when you need a deferred bb or pi-web-access tool; do not guess its arguments before loading it.",
     ],
     parameters: Type.Object({
       query: Type.String({ description: "Task or tool keywords." }),
@@ -69,7 +94,8 @@ export default function (pi: ExtensionAPI) {
       const max = Math.min(8, Math.max(1, Math.floor(Number(params.limit ?? 5)) || 5));
       const words = [...new Set(q.split(/[^a-z0-9_]+/).filter((w) => w.length > 1))];
       const active = new Set(pi.getActiveTools?.() ?? []);
-      const scored = tools
+      const catalog = [...tools, ...webAccessTools()];
+      const scored = catalog
         .filter((t) => !active.has(t.name) || names.has(t.name))
         .map((t) => {
           const n = t.name.toLowerCase();
@@ -97,7 +123,7 @@ export default function (pi: ExtensionAPI) {
             scored
               .map(({ t }) => `- ${t.name}: ${(t.description ?? "").replace(/\s+/g, " ").slice(0, 180)}`)
               .join("\n")
-          : `No bb tool matched "${q}". Try broader words (web, search, workflow, orchestrate, schedule, memory, mcp, browser, ...).`;
+          : `No deferred tool matched "${q}". Try broader words (web, search, workflow, orchestrate, schedule, memory, mcp, browser, fetch, pdf, source, ...).`;
       return { content: [{ type: "text", text }], details: { matches } };
     },
   });
