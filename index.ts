@@ -30,7 +30,7 @@ export default function (pi: ExtensionAPI) {
   const pinned = new Set(tools.filter((t) => t.alwaysListed).map((t) => t.name));
   // Keep the web search/fetch path directly declared so fresh threads do not
   // need a discovery step before web research.
-  for (const name of ["web_search", "web_fetch"]) {
+  for (const name of ["web_search", "web_fetch", "human_task_create"]) {
     if (names.has(name)) pinned.add(name);
   }
   pinned.add("bb_search_tools");
@@ -80,7 +80,7 @@ export default function (pi: ExtensionAPI) {
     label: "bb_search_tools",
     description:
       "Search deferred tools (bb dynamic tools and pi-web-access) and activate the matching ones for the next model call. " +
-      "Use before calling any tool not listed (web_*, flare, orchestrate_*, workflow, MCP, simulators, web_search_pi, fetch_content, source_check, ...).",
+      "Use before calling any tool not listed (web_*, human_task_*, flare, orchestrate_*, workflow, MCP, simulators, web_search_pi, fetch_content, source_check, ...).",
     promptSnippet: "Search deferred bb and pi-web-access tools and activate the matches",
     promptGuidelines: [
       "Call bb_search_tools when you need a deferred bb or pi-web-access tool; do not guess its arguments before loading it.",

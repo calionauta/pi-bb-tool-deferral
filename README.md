@@ -39,6 +39,7 @@ Restart/new Pi sessions pick it up. Inside bb, new provider-pi threads receive i
 - All Pi-native and other extension-registered tools (everything not in `PI_BB_TOOLS_FILE` or pi-web-access).
 - bb tools marked `alwaysListed` in bb's generated `pi-tools-*.json` (currently `AskUserQuestion` and `update_environment_directory`).
 - `web_search` and `web_fetch`, so web research works in a fresh thread without a discovery step.
+- `human_task_create`, because the human-tasks plugin injects an instruction to call it while the tool was deferred — measured 0 uses in 14 threads. `human_task_update` / `human_task_list` stay deferred (search `human task`).
 - `bb_search_tools`, the discovery tool.
 
 All other bb tools (web_*, flare, workflow, orchestrate, MCP, simulators, ...) and pi-web-access tools are removed from the active set and can be loaded on demand:
@@ -50,7 +51,7 @@ All other bb tools (web_*, flare, workflow, orchestrate, MCP, simulators, ...) a
 ## Notes and limitations
 
 - Only runs in bb provider-pi threads: it reads the `PI_BB_TOOLS_FILE` environment variable that bb sets. Without it the extension does nothing.
-- Pinned tools are intentionally fixed to the two bb `alwaysListed` tools plus `web_search` and `web_fetch`. Pinning more tools costs their schema tokens on every request.
+- Pinned tools are intentionally fixed to the two bb `alwaysListed` tools plus `web_search`, `web_fetch` and `human_task_create`. Pinning more tools costs their schema tokens on every request.
 - Search is lexical (tool name/description keywords), not semantic. Use broad words (`web`, `workflow`, `orchestrate`, `schedule`, `mcp`, `browser`).
 - Promotions are session-scoped. A new thread starts again with only the pinned tools.
 - If bb changes `PI_BB_TOOLS_FILE` or Pi changes `setActiveTools` semantics, verify with a fresh bb thread.

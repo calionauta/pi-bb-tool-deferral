@@ -17,6 +17,9 @@ const tools = [
   { name: "orchestrate_stage", description: "run a workflow stage" },
   { name: "workflow_cycle", description: "run a workflow cycle" },
   { name: "flare", description: "list flare tools" },
+  { name: "human_task_create", description: "Hand the user a step only a human can do" },
+  { name: "human_task_update", description: "Act on a human task this thread created" },
+  { name: "human_task_list", description: "List human tasks" },
 ];
 
 const webAccess = [
@@ -76,7 +79,15 @@ await run("defers non-alwaysListed tools and pins web_search/web_fetch", async (
   assert.ok(h.active.has("web_search"));
   assert.ok(h.active.has("web_fetch"));
   assert.ok(h.active.has("bb_search_tools"));
-  for (const name of ["web_map", "orchestrate_stage", "workflow_cycle", "flare"]) {
+  assert.ok(h.active.has("human_task_create"), "human_task_create stays declared (the plugin addendum asks for it)");
+  for (const name of [
+    "web_map",
+    "orchestrate_stage",
+    "workflow_cycle",
+    "flare",
+    "human_task_update",
+    "human_task_list",
+  ]) {
     assert.ok(!h.active.has(name), `${name} should be deferred`);
   }
 });
